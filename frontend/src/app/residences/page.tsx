@@ -104,7 +104,8 @@ function ResidencesCatalogContent() {
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
                 placeholder="Search residence, suburb, city..."
-                className="input-field pl-9"
+                className="input-field"
+                style={{ paddingLeft: "2.25rem" }}
               />
             </div>
 

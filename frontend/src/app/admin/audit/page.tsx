@@ -188,7 +188,8 @@ export default function AdminAuditPage() {
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
                 placeholder="Search action or actor..."
-                className="input-field pl-8 py-1.5 text-xs"
+                className="input-field py-1.5 text-xs"
+                style={{ paddingLeft: "2rem" }}
               />
             </div>
             <select
