@@ -95,7 +95,7 @@ def main() -> None:
     orgs = (
         sb.table("organizations")
         .select("*")
-        .eq("owner_id", ids["manager"])
+        .eq("owner_id", ids["res_manager"])
         .eq("business_name", "Jacaranda Student Living (Pty) Ltd")
         .limit(1)
         .execute()
@@ -109,7 +109,7 @@ def main() -> None:
             sb.table("organizations")
             .insert(
                 {
-                    "owner_id": ids["manager"],
+                    "owner_id": ids["res_manager"],
                     "business_name": "Jacaranda Student Living (Pty) Ltd",
                     "registration_number": "2021/458912/07",
                     "contact_email": "manager@unires.co.za",
