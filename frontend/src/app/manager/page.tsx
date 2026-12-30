@@ -6,6 +6,8 @@ import { ArrowRight, BedDouble, Building2, ClipboardCheck, FileWarning, Plus } f
 import { apiFetch } from "@/lib/api";
 import { useManagerSite } from "@/components/ManagerSiteContext";
 import { StatusBadge } from "@/components/StatusBadge";
+import { KpiRowSkeleton } from "@/components/ui/Skeleton";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { useToast } from "@/components/ToastProvider";
 
 interface ManagerKpis {
@@ -61,18 +63,18 @@ export default function ManagerDashboardPage() {
   }
 
   if (ctxLoading) {
-    return <div className="h-64 rounded-2xl bg-stone-200/60 animate-pulse" />;
+    return <KpiRowSkeleton count={4} />;
   }
 
   if (organizations.length === 0) {
     return (
       <div className="max-w-xl mx-auto">
-        <form onSubmit={handleCreateOrg} className="card-surface p-7 space-y-5">
+        <form onSubmit={handleCreateOrg} className="card-surface p-6 sm:p-7 space-y-5">
           <div>
-            <h2 className="font-[family-name:var(--font-jakarta)] text-2xl font-bold text-stone-900">
+            <h2 className="font-[family-name:var(--font-jakarta)] text-2xl font-bold text-slate-900">
               Register Your Accommodation Operator Organization
             </h2>
-            <p className="text-sm text-stone-600 mt-1">
+            <p className="text-sm text-slate-600 mt-1">
               Create your operator profile to list one or multiple student residences across South African campuses.
             </p>
           </div>
@@ -129,20 +131,20 @@ export default function ManagerDashboardPage() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2.5">
-            <h2 className="font-[family-name:var(--font-jakarta)] text-2xl font-bold text-stone-900">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h2 className="font-[family-name:var(--font-jakarta)] text-2xl font-bold text-slate-900">
               {primaryOrg.business_name}
             </h2>
             <StatusBadge status={primaryOrg.verification_status} />
           </div>
-          <p className="text-sm text-stone-600 mt-0.5">
+          <p className="text-sm text-slate-600 mt-0.5">
             {selectedResidenceId
               ? `Viewing metrics for ${residences.find((r) => r.id === selectedResidenceId)?.name || "selected site"}`
-              : `Portfolio overview across ${residences.length} managed site(s)`}
+              : `Portfolio overview across ${residences.length} managed site${residences.length === 1 ? "" : "s"}`}
           </p>
         </div>
 
-        <div className="flex gap-2.5">
+        <div className="flex flex-wrap gap-2.5">
           <Link href="/manager/residences" className="btn-secondary">
             <Building2 className="h-4 w-4" /> Manage Sites
           </Link>
@@ -152,105 +154,137 @@ export default function ManagerDashboardPage() {
         </div>
       </div>
 
-      {/* KPI Grid */}
+      {/* 4 Actionable KPI Cards */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div className="card-surface p-5">
-          <div className="text-xs font-medium uppercase tracking-wider text-stone-500">
+          <div className="text-xs font-medium uppercase tracking-wider text-slate-500">
             Occupancy Rate
           </div>
-          <div className="mt-2 font-[family-name:var(--font-jakarta)] text-3xl font-bold text-[#0f4c3a] tabular-nums">
+          <div className="mt-2 font-[family-name:var(--font-jakarta)] text-3xl font-bold text-emerald-700 tabular-nums">
             {kpis ? `${kpis.occupancy_rate}%` : "—"}
           </div>
-          <p className="mt-1 text-xs text-stone-500 tabular-nums">
+          <p className="mt-1 text-xs text-slate-500 tabular-nums">
             {kpis ? `${kpis.occupied_beds} occupied / ${kpis.total_beds} total beds` : ""}
           </p>
         </div>
 
         <div className="card-surface p-5">
-          <div className="text-xs font-medium uppercase tracking-wider text-stone-500">
+          <div className="text-xs font-medium uppercase tracking-wider text-slate-500">
             Available Beds
           </div>
-          <div className="mt-2 font-[family-name:var(--font-jakarta)] text-3xl font-bold text-stone-900 tabular-nums">
+          <div className="mt-2 font-[family-name:var(--font-jakarta)] text-3xl font-bold text-slate-900 tabular-nums">
             {kpis?.available_beds ?? 0}
           </div>
-          <p className="mt-1 text-xs text-stone-500">Live inventory across selected site(s)</p>
+          <p className="mt-1 text-xs text-slate-500">Open inventory across selected site(s)</p>
         </div>
 
         <div className="card-surface p-5">
-          <div className="text-xs font-medium uppercase tracking-wider text-stone-500">
+          <div className="text-xs font-medium uppercase tracking-wider text-slate-500">
             Pending Review
           </div>
-          <div className="mt-2 font-[family-name:var(--font-jakarta)] text-3xl font-bold text-stone-900 tabular-nums">
+          <div className="mt-2 font-[family-name:var(--font-jakarta)] text-3xl font-bold text-slate-900 tabular-nums">
             {kpis?.pending_applications ?? 0}
           </div>
-          <p className="mt-1 text-xs text-stone-500">Submitted &amp; under review applications</p>
+          <p className="mt-1 text-xs text-slate-500">Submitted &amp; under review applications</p>
         </div>
 
         <div className="card-surface p-5">
-          <div className="text-xs font-medium uppercase tracking-wider text-stone-500">
+          <div className="text-xs font-medium uppercase tracking-wider text-slate-500">
             Awaiting Student Docs
           </div>
-          <div className="mt-2 font-[family-name:var(--font-jakarta)] text-3xl font-bold text-[#c86d2d] tabular-nums">
+          <div className="mt-2 font-[family-name:var(--font-jakarta)] text-3xl font-bold text-amber-700 tabular-nums">
             {kpis?.docs_requested ?? 0}
           </div>
-          <p className="mt-1 text-xs text-stone-500">
+          <p className="mt-1 text-xs text-slate-500 tabular-nums">
             {kpis?.approved_or_accepted ?? 0} approved / accepted offers
           </p>
         </div>
       </div>
 
-      {/* Site List Summary */}
-      <section className="card-surface p-6 space-y-4">
-        <div className="flex items-center justify-between">
-          <h3 className="font-[family-name:var(--font-jakarta)] font-bold text-stone-900">
+      {/* Managed Properties — Stacked Cards on Mobile, Clean Table on md+ */}
+      <section className="card-surface p-5 sm:p-6 space-y-4">
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="font-[family-name:var(--font-jakarta)] font-bold text-slate-900">
             Managed Properties
           </h3>
-          <Link href="/manager/residences" className="text-xs font-semibold text-[#0f4c3a] hover:underline">
-            Add or edit properties <ArrowRight className="inline h-3.5 w-3.5" />
+          <Link href="/manager/residences" className="text-xs font-semibold text-emerald-700 hover:underline inline-flex items-center gap-1">
+            Add or edit <ArrowRight className="h-3.5 w-3.5" />
           </Link>
         </div>
 
         {residences.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-stone-200 p-8 text-center">
-            <BedDouble className="h-7 w-7 text-stone-400 mx-auto mb-2" />
-            <p className="text-sm font-medium text-stone-800">No residence sites added yet</p>
-            <Link href="/manager/residences" className="btn-primary mt-3">
-              Create Your First Residence
-            </Link>
-          </div>
+          <EmptyState
+            icon={<BedDouble className="h-6 w-6" />}
+            title="No residence sites added yet"
+            description="Create your first student residence to configure room pricing, upload photos, and accept online applications."
+            actionLabel="Add your first residence"
+            actionHref="/manager/residences"
+          />
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="border-b border-stone-200 text-xs uppercase tracking-wider text-stone-500">
-                <tr>
-                  <th className="py-2.5 pr-4">Residence</th>
-                  <th className="py-2.5 pr-4">Campus</th>
-                  <th className="py-2.5 pr-4">Listing Status</th>
-                  <th className="py-2.5 pr-4">NSFAS Badge</th>
-                  <th className="py-2.5 text-right">Room Types</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-stone-100">
-                {residences.map((res) => (
-                  <tr key={res.id}>
-                    <td className="py-3 pr-4 font-semibold text-stone-900">{res.name}</td>
-                    <td className="py-3 pr-4 text-stone-600 text-xs">
-                      {res.campus?.university?.short_code} · {res.campus?.name}
-                    </td>
-                    <td className="py-3 pr-4">
-                      <StatusBadge status={res.listing_status} />
-                    </td>
-                    <td className="py-3 pr-4">
-                      <StatusBadge status={res.nsfas_verification_status} />
-                    </td>
-                    <td className="py-3 text-right tabular-nums text-stone-700">
-                      {res.room_types?.length || 0}
-                    </td>
+          <>
+            {/* Mobile stacked cards */}
+            <div className="md:hidden space-y-3">
+              {residences.map((res) => (
+                <div
+                  key={res.id}
+                  className="rounded-xl border border-slate-200 bg-slate-50/60 p-4 space-y-2.5"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <div className="font-semibold text-sm text-slate-900">{res.name}</div>
+                      <div className="text-xs text-slate-500">
+                        {res.campus?.university?.short_code} · {res.campus?.name}
+                      </div>
+                    </div>
+                    <StatusBadge status={res.listing_status} />
+                  </div>
+                  <div className="flex items-center justify-between text-xs pt-2 border-t border-slate-200/70">
+                    <StatusBadge
+                      status={res.nsfas_verification_status}
+                      label={`NSFAS: ${res.nsfas_verification_status}`}
+                    />
+                    <span className="text-slate-600 tabular-nums">
+                      {res.room_types?.length || 0} room type(s)
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Desktop table */}
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead className="border-b border-slate-200 text-xs uppercase tracking-wider text-slate-500">
+                  <tr>
+                    <th className="py-2.5 pr-4">Residence</th>
+                    <th className="py-2.5 pr-4">Campus</th>
+                    <th className="py-2.5 pr-4">Listing Status</th>
+                    <th className="py-2.5 pr-4">NSFAS Badge</th>
+                    <th className="py-2.5 text-right">Room Types</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {residences.map((res) => (
+                    <tr key={res.id} className="hover:bg-slate-50/70">
+                      <td className="py-3 pr-4 font-semibold text-slate-900">{res.name}</td>
+                      <td className="py-3 pr-4 text-slate-600 text-xs">
+                        {res.campus?.university?.short_code} · {res.campus?.name}
+                      </td>
+                      <td className="py-3 pr-4">
+                        <StatusBadge status={res.listing_status} />
+                      </td>
+                      <td className="py-3 pr-4">
+                        <StatusBadge status={res.nsfas_verification_status} />
+                      </td>
+                      <td className="py-3 text-right tabular-nums text-slate-700 font-medium">
+                        {res.room_types?.length || 0}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </section>
 

@@ -235,6 +235,17 @@ class VerificationDecision(BaseModel):
     decision: Literal["verified", "rejected", "suspended"]
     notes: str | None = None
 
+    @model_validator(mode="after")
+    def validate_rejection_notes(self) -> "VerificationDecision":
+        if self.decision in ("rejected", "suspended") and not (self.notes and self.notes.strip()):
+            raise ValueError("A written reason/note is required when rejecting or suspending")
+        return self
+
+
+class UserStatusUpdate(BaseModel):
+    account_status: Literal["active", "pending_verification", "suspended"]
+    notes: str | None = None
+
 
 class ListingModerationDecision(BaseModel):
     listing_status: Literal["published", "draft", "suspended"]

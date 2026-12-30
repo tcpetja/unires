@@ -6,20 +6,48 @@ import Link from "next/link";
 import {
   ArrowLeft,
   BedDouble,
+  BookOpen,
+  Bus,
+  Camera,
   CheckCircle2,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Droplets,
+  Dumbbell,
+  Expand,
   FileUp,
   MapPin,
   ShieldCheck,
   Sparkles,
+  Sun,
   Upload,
+  Utensils,
+  Wifi,
+  X,
 } from "lucide-react";
 import { Navbar } from "@/components/Navbar";
 import { StatusBadge } from "@/components/StatusBadge";
+import { StepIndicator } from "@/components/ui/StepIndicator";
 import { useToast } from "@/components/ToastProvider";
-import { apiFetch, uploadDirectToSignedUrl } from "@/lib/api";
+import { apiFetch, uploadDirectToSignedUrl, validateUploadFile } from "@/lib/api";
 import { createClient } from "@/lib/supabase/client";
 import { DOC_TYPE_LABELS, formatZar, labelize, requiredDocsForFunding } from "@/lib/format";
 import type { Profile, Residence, StudentProfile } from "@/lib/types";
+
+function AmenityIcon({ label }: { label: string }) {
+  const lower = label.toLowerCase();
+  if (lower.includes("wi-fi") || lower.includes("wifi")) return <Wifi className="h-4 w-4 text-emerald-700 shrink-0" />;
+  if (lower.includes("solar") || lower.includes("power")) return <Sun className="h-4 w-4 text-emerald-700 shrink-0" />;
+  if (lower.includes("shuttle")) return <Bus className="h-4 w-4 text-emerald-700 shrink-0" />;
+  if (lower.includes("cctv") || lower.includes("guard")) return <Camera className="h-4 w-4 text-emerald-700 shrink-0" />;
+  if (lower.includes("security") || lower.includes("biometric")) return <ShieldCheck className="h-4 w-4 text-emerald-700 shrink-0" />;
+  if (lower.includes("study")) return <BookOpen className="h-4 w-4 text-emerald-700 shrink-0" />;
+  if (lower.includes("gym") || lower.includes("fitness")) return <Dumbbell className="h-4 w-4 text-emerald-700 shrink-0" />;
+  if (lower.includes("water") || lower.includes("laundry")) return <Droplets className="h-4 w-4 text-emerald-700 shrink-0" />;
+  if (lower.includes("kitchen")) return <Utensils className="h-4 w-4 text-emerald-700 shrink-0" />;
+  return <Sparkles className="h-4 w-4 text-emerald-700 shrink-0" />;
+}
 
 export default function ResidenceDetailPage() {
   const params = useParams<{ slug: string }>();
@@ -28,7 +56,9 @@ export default function ResidenceDetailPage() {
 
   const [residence, setResidence] = useState<Residence | null>(null);
   const [loading, setLoading] = useState(true);
-  const [activePhoto, setActivePhoto] = useState<string>("");
+  const [activePhotoIdx, setActivePhotoIdx] = useState(0);
+  const [lightboxOpen, setLightboxOpen] = useState(false);
+  const [rulesOpen, setRulesOpen] = useState(false);
 
   const [profile, setProfile] = useState<Profile | null>(null);
   const [studentProfile, setStudentProfile] = useState<StudentProfile | null>(null);
@@ -39,13 +69,13 @@ export default function ResidenceDetailPage() {
   const [moveInDate, setMoveInDate] = useState("2026-02-01");
   const [uploadedDocIds, setUploadedDocIds] = useState<Record<string, { id: string; name: string }>>({});
   const [uploadingDocType, setUploadingDocType] = useState<string | null>(null);
+  const [uploadProgress, setUploadProgress] = useState(0);
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
     apiFetch<{ residence: Residence }>(`/api/public/residences/${params.slug}`, { auth: false })
       .then((res) => {
         setResidence(res.residence);
-        setActivePhoto(res.residence.cover_image_url || "/images/hatfield-exterior.jpg");
         if (res.residence.room_types && res.residence.room_types.length > 0) {
           setSelectedRoomTypeId(res.residence.room_types[0].id);
         }
@@ -66,8 +96,33 @@ export default function ResidenceDetailPage() {
     });
   }, [params.slug]);
 
+  const gallery = residence
+    ? [
+        residence.cover_image_url || "/images/hatfield-exterior.jpg",
+        ...(residence.gallery_urls || []),
+      ].filter((v, idx, arr): v is string => Boolean(v) && arr.indexOf(v) === idx)
+    : [];
+
+  useEffect(() => {
+    if (!lightboxOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setLightboxOpen(false);
+      if (e.key === "ArrowRight") setActivePhotoIdx((i) => (i + 1) % Math.max(gallery.length, 1));
+      if (e.key === "ArrowLeft")
+        setActivePhotoIdx((i) => (i - 1 + Math.max(gallery.length, 1)) % Math.max(gallery.length, 1));
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [lightboxOpen, gallery.length]);
+
   async function handleDocUpload(docType: string, file: File) {
+    const validationErr = validateUploadFile(file, "student-docs");
+    if (validationErr) {
+      notify(validationErr, "error");
+      return;
+    }
     setUploadingDocType(docType);
+    setUploadProgress(0);
     try {
       const uploadMeta = await apiFetch<{ signed_url: string; file_path: string }>(
         "/api/student/documents/upload-url",
@@ -76,7 +131,7 @@ export default function ResidenceDetailPage() {
           body: JSON.stringify({ filename: file.name, content_type: file.type }),
         }
       );
-      await uploadDirectToSignedUrl(uploadMeta.signed_url, file);
+      await uploadDirectToSignedUrl(uploadMeta.signed_url, file, setUploadProgress);
       const saved = await apiFetch<{ document: { id: string; file_name: string } }>(
         "/api/student/documents",
         {
@@ -97,6 +152,7 @@ export default function ResidenceDetailPage() {
       notify(err instanceof Error ? err.message : "Upload failed", "error");
     } finally {
       setUploadingDocType(null);
+      setUploadProgress(0);
     }
   }
 
@@ -126,10 +182,19 @@ export default function ResidenceDetailPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#faf9f6]">
+      <div className="min-h-screen bg-[#f8fafc]">
         <Navbar />
-        <div className="mx-auto max-w-6xl px-4 py-12">
-          <div className="h-96 rounded-2xl bg-stone-200/70 animate-pulse" />
+        <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 space-y-6 animate-pulse">
+          <div className="h-5 w-40 rounded bg-slate-200" />
+          <div className="grid gap-8 lg:grid-cols-12">
+            <div className="lg:col-span-7 space-y-4">
+              <div className="aspect-[16/10] rounded-2xl bg-slate-200" />
+              <div className="h-48 rounded-2xl bg-slate-200" />
+            </div>
+            <div className="lg:col-span-5">
+              <div className="h-96 rounded-2xl bg-slate-200" />
+            </div>
+          </div>
         </div>
       </div>
     );
@@ -137,10 +202,15 @@ export default function ResidenceDetailPage() {
 
   if (!residence) {
     return (
-      <div className="min-h-screen bg-[#faf9f6]">
+      <div className="min-h-screen bg-[#f8fafc]">
         <Navbar />
         <div className="mx-auto max-w-3xl px-4 py-20 text-center">
-          <h1 className="text-2xl font-bold text-stone-900">Residence not found</h1>
+          <h1 className="font-[family-name:var(--font-jakarta)] text-2xl font-bold text-slate-900">
+            Residence not found
+          </h1>
+          <p className="mt-2 text-sm text-slate-600">
+            This residence may have been unpublished or moved.
+          </p>
           <Link href="/residences" className="btn-primary mt-5">
             Back to Directory
           </Link>
@@ -149,46 +219,65 @@ export default function ResidenceDetailPage() {
     );
   }
 
-  const gallery = [
-    residence.cover_image_url || "/images/hatfield-exterior.jpg",
-    ...(residence.gallery_urls || []),
-  ].filter((v, idx, arr) => v && arr.indexOf(v) === idx);
-
+  const activePhoto = gallery[activePhotoIdx] || "/images/hatfield-exterior.jpg";
+  const selectedRoomType = (residence.room_types || []).find((rt) => rt.id === selectedRoomTypeId);
   const fundingType = studentProfile?.funding_type || "nsfas";
   const requiredDocs = requiredDocsForFunding(fundingType);
+  const currentStepIdx = !studentProfile?.onboarding_completed
+    ? 0
+    : Object.keys(uploadedDocIds).length === 0
+    ? 2
+    : 3;
 
   return (
-    <div className="min-h-screen bg-[#faf9f6]">
+    <div className="min-h-screen bg-[#f8fafc] pb-24 lg:pb-12">
       <Navbar />
 
-      <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-        <Link
-          href="/residences"
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-stone-600 hover:text-[#0f4c3a] mb-5"
-        >
-          <ArrowLeft className="h-4 w-4" /> Back to residences
-        </Link>
+      <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
+        <div className="flex items-center justify-between gap-4 mb-5">
+          <Link
+            href="/residences"
+            className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-emerald-700"
+          >
+            <ArrowLeft className="h-4 w-4" /> Back to residences
+          </Link>
+          <span className="text-xs text-slate-500 hidden sm:inline">
+            {residence.campus?.university?.short_code} · {residence.campus?.name}
+          </span>
+        </div>
 
         <div className="grid gap-8 lg:grid-cols-12">
-          {/* Left 7 columns: Gallery, Details, Room Types */}
+          {/* Left 7 columns: Gallery, Details, Amenities, Room Types, House Rules */}
           <div className="lg:col-span-7 space-y-6">
+            {/* Photo Gallery with Lightbox Trigger */}
             <div className="card-surface overflow-hidden">
-              <div className="aspect-[16/10] bg-stone-100 overflow-hidden">
+              <div className="relative aspect-[16/10] bg-slate-100 overflow-hidden group">
                 <img
-                  src={activePhoto || "/images/hatfield-exterior.jpg"}
+                  src={activePhoto}
                   alt={residence.name}
-                  className="h-full w-full object-cover"
+                  className="h-full w-full object-cover cursor-zoom-in"
+                  onClick={() => setLightboxOpen(true)}
                 />
+                <button
+                  type="button"
+                  onClick={() => setLightboxOpen(true)}
+                  className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 rounded-lg bg-slate-900/80 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-900 transition-colors"
+                >
+                  <Expand className="h-3.5 w-3.5" />
+                  View photos ({gallery.length})
+                </button>
               </div>
               {gallery.length > 1 && (
-                <div className="flex gap-2.5 p-3 overflow-x-auto bg-white border-t border-[#e5e4df]">
-                  {gallery.map((url) => (
+                <div className="flex gap-2.5 p-3 overflow-x-auto bg-white border-t border-slate-200">
+                  {gallery.map((url, idx) => (
                     <button
                       key={url}
                       type="button"
-                      onClick={() => setActivePhoto(url)}
+                      onClick={() => setActivePhotoIdx(idx)}
                       className={`h-16 w-24 shrink-0 overflow-hidden rounded-lg border-2 transition-all ${
-                        activePhoto === url ? "border-[#0f4c3a]" : "border-transparent opacity-75 hover:opacity-100"
+                        activePhotoIdx === idx
+                          ? "border-emerald-700"
+                          : "border-transparent opacity-70 hover:opacity-100"
                       }`}
                     >
                       <img src={url} alt="" className="h-full w-full object-cover" />
@@ -198,145 +287,189 @@ export default function ResidenceDetailPage() {
               )}
             </div>
 
-            <div className="card-surface p-6 space-y-4">
+            {/* Residence Overview */}
+            <section className="card-surface p-5 sm:p-6 space-y-5">
               <div className="flex flex-wrap items-center gap-2">
                 {residence.nsfas_verification_status === "verified" && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-[#0f4c3a] px-3 py-1 text-xs font-semibold text-white">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-700 px-3 py-1 text-xs font-semibold text-white">
                     <ShieldCheck className="h-3.5 w-3.5" /> NSFAS Verified
                   </span>
                 )}
                 <StatusBadge status={residence.gender_policy} />
                 {residence.organization?.verification_status === "verified" && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-stone-100 px-3 py-1 text-xs font-medium text-stone-700">
-                    <CheckCircle2 className="h-3.5 w-3.5 text-[#0f4c3a]" />
-                    Operated by {residence.organization.business_name}
+                  <span className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-medium text-slate-700">
+                    <CheckCircle2 className="h-3.5 w-3.5 text-emerald-700" />
+                    {residence.organization.business_name}
                   </span>
                 )}
               </div>
 
               <div>
-                <h1 className="font-[family-name:var(--font-jakarta)] text-3xl font-bold text-stone-900">
+                <h1 className="font-[family-name:var(--font-jakarta)] text-2xl sm:text-3xl font-bold text-slate-900">
                   {residence.name}
                 </h1>
-                <p className="mt-1.5 flex items-center gap-1.5 text-sm text-stone-600">
-                  <MapPin className="h-4 w-4 text-[#0f4c3a]" />
-                  {residence.address}, {residence.city} ·{" "}
-                  <strong>{residence.distance_to_campus_km} km</strong> from{" "}
-                  {residence.campus?.university?.short_code} {residence.campus?.name}
+                <p className="mt-1.5 flex items-center gap-1.5 text-sm text-slate-600">
+                  <MapPin className="h-4 w-4 text-emerald-700 shrink-0" />
+                  <span>
+                    {residence.address}, {residence.city} ·{" "}
+                    <strong className="text-slate-800">{residence.distance_to_campus_km} km</strong> from{" "}
+                    {residence.campus?.university?.short_code} {residence.campus?.name}
+                  </span>
                 </p>
               </div>
 
-              <p className="text-sm text-stone-700 leading-relaxed">{residence.description}</p>
+              <p className="text-sm text-slate-700 leading-relaxed">{residence.description}</p>
 
+              {/* Amenities Grid with Lucide Icons */}
               {residence.amenities && residence.amenities.length > 0 && (
-                <div>
-                  <h2 className="text-xs font-semibold uppercase tracking-wider text-stone-500 mb-2.5">
+                <div className="pt-4 border-t border-slate-100">
+                  <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-3">
                     Amenities &amp; Utilities
                   </h2>
-                  <div className="flex flex-wrap gap-2">
+                  <div className="grid gap-2.5 grid-cols-2 sm:grid-cols-3">
                     {residence.amenities.map((am) => (
-                      <span
+                      <div
                         key={am}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-stone-200 bg-[#faf9f6] px-3 py-1.5 text-xs font-medium text-stone-800"
+                        className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2.5 text-xs font-medium text-slate-800"
                       >
-                        <Sparkles className="h-3.5 w-3.5 text-[#0f4c3a]" />
-                        {am}
-                      </span>
+                        <AmenityIcon label={am} />
+                        <span className="truncate">{am}</span>
+                      </div>
                     ))}
                   </div>
                 </div>
               )}
 
+              {/* House Rules Accordion */}
               {residence.house_rules && (
-                <div className="pt-4 border-t border-stone-100">
-                  <h2 className="text-xs font-semibold uppercase tracking-wider text-stone-500 mb-1.5">
-                    House Rules
-                  </h2>
-                  <p className="text-sm text-stone-600 whitespace-pre-line">{residence.house_rules}</p>
+                <div className="pt-4 border-t border-slate-100">
+                  <button
+                    type="button"
+                    onClick={() => setRulesOpen((v) => !v)}
+                    aria-expanded={rulesOpen}
+                    className="flex w-full items-center justify-between py-2 text-left text-sm font-semibold text-slate-900 hover:text-emerald-800"
+                  >
+                    <span>House Rules &amp; Residence Policy</span>
+                    <ChevronDown
+                      className={`h-4 w-4 text-slate-500 transition-transform ${
+                        rulesOpen ? "rotate-180" : ""
+                      }`}
+                    />
+                  </button>
+                  {rulesOpen && (
+                    <div className="mt-2 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-700 whitespace-pre-line leading-relaxed">
+                      {residence.house_rules}
+                    </div>
+                  )}
                 </div>
               )}
-            </div>
+            </section>
 
-            {/* Room Arrangements */}
-            <div className="card-surface p-6 space-y-4">
-              <h2 className="font-[family-name:var(--font-jakarta)] text-lg font-bold text-stone-900">
-                Room Arrangements &amp; ZAR Pricing
-              </h2>
+            {/* Room Arrangements Comparison */}
+            <section className="card-surface p-5 sm:p-6 space-y-4">
+              <div>
+                <h2 className="font-[family-name:var(--font-jakarta)] text-lg font-bold text-slate-900">
+                  Room Arrangements &amp; ZAR Pricing
+                </h2>
+                <p className="text-xs text-slate-600 mt-0.5">
+                  Select a room arrangement to pre-fill your application.
+                </p>
+              </div>
               <div className="space-y-3">
                 {(residence.room_types || []).map((rt) => {
                   const selected = selectedRoomTypeId === rt.id;
                   return (
-                    <div
+                    <button
+                      type="button"
                       key={rt.id}
                       onClick={() => setSelectedRoomTypeId(rt.id)}
-                      className={`cursor-pointer rounded-xl border p-4 transition-all ${
+                      className={`w-full text-left rounded-xl border p-4 transition-all ${
                         selected
-                          ? "border-[#0f4c3a] bg-[#e8f2ee]/40 ring-1 ring-[#0f4c3a]"
-                          : "border-[#e5e4df] bg-white hover:border-stone-300"
+                          ? "border-emerald-700 bg-emerald-50/40 ring-1 ring-emerald-700"
+                          : "border-slate-200 bg-white hover:border-slate-300"
                       }`}
                     >
                       <div className="flex flex-wrap items-start justify-between gap-3">
-                        <div>
-                          <div className="flex items-center gap-2">
-                            <h3 className="font-semibold text-stone-900">{rt.name}</h3>
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <h3 className="font-semibold text-slate-900">{rt.name}</h3>
                             {rt.nsfas_covered && (
-                              <span className="rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[11px] font-medium text-emerald-800">
+                              <span className="rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">
                                 NSFAS Covered
                               </span>
                             )}
                           </div>
-                          <p className="mt-1 text-xs text-stone-600">{rt.description}</p>
+                          <p className="mt-1 text-xs text-slate-600">{rt.description}</p>
                         </div>
-                        <div className="text-right tabular-nums">
-                          <div className="font-[family-name:var(--font-jakarta)] text-lg font-bold text-stone-900">
+                        <div className="text-right tabular-nums shrink-0">
+                          <div className="font-[family-name:var(--font-jakarta)] text-lg font-bold text-slate-900">
                             {formatZar(rt.monthly_rate_zar)}
-                            <span className="text-xs font-normal text-stone-500"> /mo</span>
+                            <span className="text-xs font-normal text-slate-500"> / mo</span>
                           </div>
-                          <div className="text-xs text-stone-500">
+                          <div className="text-xs text-slate-500">
                             Annual: {formatZar(rt.annual_rate_zar)}
                           </div>
                         </div>
                       </div>
 
-                      <div className="mt-3 pt-3 border-t border-stone-200/70 flex flex-wrap items-center justify-between gap-3 text-xs text-stone-600 tabular-nums">
-                        <span className="inline-flex items-center gap-1 font-medium text-[#0f4c3a]">
+                      <div className="mt-3 pt-3 border-t border-slate-200/70 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-600 tabular-nums">
+                        <span
+                          className={`inline-flex items-center gap-1 font-semibold ${
+                            rt.available_beds > 0 ? "text-emerald-700" : "text-rose-700"
+                          }`}
+                        >
                           <BedDouble className="h-3.5 w-3.5" />
                           {rt.available_beds} of {rt.total_beds} beds available
                         </span>
                         <span>Deposit: {formatZar(rt.deposit_zar)}</span>
                         <span>
                           NSFAS Top-up:{" "}
-                          <strong>
+                          <strong className="text-slate-900">
                             {rt.top_up_required_zar > 0 ? `${formatZar(rt.top_up_required_zar)}/mo` : "R0"}
                           </strong>
                         </span>
                       </div>
-                    </div>
+                    </button>
                   );
                 })}
               </div>
-            </div>
+            </section>
           </div>
 
-          {/* Right 5 columns: Guided Application Panel */}
-          <div className="lg:col-span-5">
-            <div className="card-surface p-6 sticky top-24 space-y-5">
+          {/* Right 5 columns: Sticky Guided Application Panel */}
+          <div id="apply-panel" className="lg:col-span-5 scroll-mt-24">
+            <div className="card-surface p-5 sm:p-6 lg:sticky lg:top-24 space-y-5">
               <div>
-                <h2 className="font-[family-name:var(--font-jakarta)] text-xl font-bold text-stone-900">
+                <h2 className="font-[family-name:var(--font-jakarta)] text-xl font-bold text-slate-900">
                   Apply for Accommodation
                 </h2>
-                <p className="mt-1 text-xs text-stone-600">
-                  Direct application to {residence.name}. Your documents are stored privately and shared only with this operator.
+                <p className="mt-1 text-xs text-slate-600">
+                  Direct application to {residence.name}. Files upload directly to your private encrypted vault.
                 </p>
               </div>
 
+              {profile?.role === "student" && (
+                <StepIndicator
+                  currentIndex={currentStepIdx}
+                  steps={[
+                    { id: "profile", label: "Profile" },
+                    { id: "room", label: "Room" },
+                    { id: "docs", label: "Docs" },
+                    { id: "submit", label: "Submit" },
+                  ]}
+                />
+              )}
+
               {!profile ? (
-                <div className="rounded-xl border border-stone-200 bg-[#faf9f6] p-5 space-y-3">
-                  <p className="text-sm text-stone-700">
-                    Sign in or create a free Student account to complete your funding profile and submit an application.
+                <div className="rounded-xl border border-slate-200 bg-slate-50 p-5 space-y-3.5">
+                  <p className="text-sm text-slate-700 leading-relaxed">
+                    Sign in or create a free Student account to complete your funding profile and submit your online application.
                   </p>
-                  <div className="flex gap-2.5">
-                    <Link href={`/login?next=/residences/${residence.slug}`} className="btn-primary flex-1">
+                  <div className="flex flex-col sm:flex-row gap-2.5">
+                    <Link
+                      href={`/login?next=/residences/${residence.slug}`}
+                      className="btn-primary flex-1"
+                    >
                       Sign in to Apply
                     </Link>
                     <Link href="/signup?role=student" className="btn-secondary flex-1">
@@ -345,16 +478,16 @@ export default function ResidenceDetailPage() {
                   </div>
                 </div>
               ) : profile.role !== "student" ? (
-                <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
-                  You are signed in as <strong>{labelize(profile.role)}</strong>. Applications can only be submitted from a Student account.
+                <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
+                  You are signed in as <strong>{labelize(profile.role)}</strong>. Residence applications can only be submitted from a Student account.
                 </div>
               ) : !studentProfile?.onboarding_completed ? (
                 <div className="rounded-xl border border-amber-200 bg-amber-50 p-5 space-y-3">
-                  <p className="text-sm text-amber-950 font-medium">
-                    Complete your Student Funding Profile first
+                  <p className="text-sm text-amber-950 font-semibold">
+                    Step 1: Complete your Student Funding Profile
                   </p>
-                  <p className="text-xs text-amber-800">
-                    Before applying, add your university, student number, emergency contact, and NSFAS / Private / Bursary funding details.
+                  <p className="text-xs text-amber-900 leading-relaxed">
+                    Add your university, student number, emergency contact, and NSFAS / Private / Bursary funding details before applying.
                   </p>
                   <Link href="/student/onboarding" className="btn-primary w-full">
                     Complete Onboarding Profile
@@ -362,11 +495,11 @@ export default function ResidenceDetailPage() {
                 </div>
               ) : (
                 <form onSubmit={handleSubmitApplication} className="space-y-4">
-                  <div className="rounded-xl bg-[#e8f2ee] px-4 py-3 text-xs text-[#0c3c2e] flex items-center justify-between">
+                  <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs text-emerald-950 flex items-center justify-between gap-2">
                     <span>
-                      Funding profile: <strong className="uppercase">{studentProfile.funding_type}</strong>
+                      Funding stream: <strong className="uppercase">{studentProfile.funding_type}</strong>
                     </span>
-                    <Link href="/student/onboarding" className="underline font-medium">
+                    <Link href="/student/onboarding" className="underline font-semibold">
                       Edit profile
                     </Link>
                   </div>
@@ -384,7 +517,7 @@ export default function ResidenceDetailPage() {
                     >
                       {(residence.room_types || []).map((rt) => (
                         <option key={rt.id} value={rt.id}>
-                          {rt.name} — {formatZar(rt.monthly_rate_zar)}/mo ({rt.available_beds} beds open)
+                          {rt.name} — {formatZar(rt.monthly_rate_zar)}/mo ({rt.available_beds} open)
                         </option>
                       ))}
                     </select>
@@ -402,7 +535,7 @@ export default function ResidenceDetailPage() {
                         max={2030}
                         value={academicYear}
                         onChange={(e) => setAcademicYear(Number(e.target.value))}
-                        className="input-field"
+                        className="input-field tabular-nums"
                         required
                       />
                     </div>
@@ -421,13 +554,13 @@ export default function ResidenceDetailPage() {
                   </div>
 
                   {/* Dynamic Required Documents Checklist */}
-                  <div className="space-y-2.5 pt-2 border-t border-stone-100">
-                    <div className="flex items-center gap-1.5 text-xs font-semibold text-stone-800">
-                      <FileUp className="h-4 w-4 text-[#0f4c3a]" />
-                      Documents for {fundingType.toUpperCase()} Applicants
+                  <div className="space-y-2.5 pt-3 border-t border-slate-100">
+                    <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-800">
+                      <FileUp className="h-4 w-4 text-emerald-700" />
+                      Required Documents ({fundingType.toUpperCase()})
                     </div>
-                    <p className="text-[11px] text-stone-500">
-                      Upload PDF or clear photos directly to your encrypted vault (or attach later if requested).
+                    <p className="text-[11px] text-slate-500">
+                      PDF, JPG, PNG, or WEBP up to 15 MB. Uploaded directly to your private vault.
                     </p>
                     <div className="space-y-2">
                       {requiredDocs.map((docType) => {
@@ -436,32 +569,43 @@ export default function ResidenceDetailPage() {
                         return (
                           <div
                             key={docType}
-                            className="flex items-center justify-between gap-2 rounded-lg border border-stone-200 bg-[#faf9f6] px-3 py-2 text-xs"
+                            className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs space-y-2"
                           >
-                            <div className="min-w-0">
-                              <div className="font-medium text-stone-800 truncate">
-                                {DOC_TYPE_LABELS[docType]}
-                              </div>
-                              {uploaded && (
-                                <div className="text-[11px] text-emerald-700 truncate">
-                                  ✓ {uploaded.name}
+                            <div className="flex items-center justify-between gap-2">
+                              <div className="min-w-0">
+                                <div className="font-medium text-slate-900 truncate">
+                                  {DOC_TYPE_LABELS[docType]}
                                 </div>
-                              )}
+                                {uploaded && (
+                                  <div className="text-[11px] text-emerald-700 font-medium truncate">
+                                    ✓ {uploaded.name}
+                                  </div>
+                                )}
+                              </div>
+                              <label className="btn-secondary btn-compact text-xs px-3 shrink-0 cursor-pointer">
+                                <Upload className="h-3.5 w-3.5" />
+                                {isBusy ? `${uploadProgress}%` : uploaded ? "Replace" : "Upload"}
+                                <input
+                                  type="file"
+                                  accept=".pdf,image/jpeg,image/png,image/webp"
+                                  className="hidden"
+                                  disabled={Boolean(uploadingDocType)}
+                                  onChange={(e) => {
+                                    const f = e.target.files?.[0];
+                                    if (f) handleDocUpload(docType, f);
+                                    e.target.value = "";
+                                  }}
+                                />
+                              </label>
                             </div>
-                            <label className="btn-secondary py-1 px-2.5 text-xs shrink-0 cursor-pointer">
-                              <Upload className="h-3.5 w-3.5" />
-                              {isBusy ? "Uploading..." : uploaded ? "Replace" : "Upload"}
-                              <input
-                                type="file"
-                                accept=".pdf,image/jpeg,image/png,image/webp"
-                                className="hidden"
-                                disabled={isBusy}
-                                onChange={(e) => {
-                                  const f = e.target.files?.[0];
-                                  if (f) handleDocUpload(docType, f);
-                                }}
-                              />
-                            </label>
+                            {isBusy && (
+                              <div className="h-1.5 w-full rounded-full bg-slate-200 overflow-hidden">
+                                <div
+                                  className="h-full bg-emerald-700 transition-all"
+                                  style={{ width: `${uploadProgress}%` }}
+                                />
+                              </div>
+                            )}
                           </div>
                         );
                       })}
@@ -470,8 +614,8 @@ export default function ResidenceDetailPage() {
 
                   <button
                     type="submit"
-                    disabled={submitting || !selectedRoomTypeId}
-                    className="btn-primary w-full py-2.5"
+                    disabled={submitting || !selectedRoomTypeId || Boolean(uploadingDocType)}
+                    className="btn-primary w-full"
                   >
                     {submitting ? "Submitting Application..." : "Submit Residence Application"}
                   </button>
@@ -481,6 +625,74 @@ export default function ResidenceDetailPage() {
           </div>
         </div>
       </main>
+
+      {/* Mobile Sticky Bottom Apply Bar */}
+      <div className="lg:hidden fixed bottom-0 inset-x-0 z-30 border-t border-slate-200 bg-white/95 backdrop-blur-md px-4 py-3 flex items-center justify-between gap-3">
+        <div className="min-w-0 tabular-nums">
+          <div className="text-[11px] text-slate-500">
+            {selectedRoomType?.name || "Starting from"}
+          </div>
+          <div className="font-[family-name:var(--font-jakarta)] text-base font-bold text-slate-900 truncate">
+            {formatZar(selectedRoomType?.monthly_rate_zar ?? residence.min_monthly_rate_zar)}
+            <span className="text-xs font-normal text-slate-500"> / mo</span>
+          </div>
+        </div>
+        <a href="#apply-panel" className="btn-primary shrink-0">
+          Apply Now
+        </a>
+      </div>
+
+      {/* Full-Screen Photo Lightbox */}
+      {lightboxOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-950/92 flex flex-col items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Residence photo gallery"
+        >
+          <button
+            type="button"
+            onClick={() => setLightboxOpen(false)}
+            className="absolute top-4 right-4 flex h-11 w-11 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20"
+            aria-label="Close gallery"
+          >
+            <X className="h-5 w-5" />
+          </button>
+
+          <div className="relative max-w-5xl w-full flex items-center justify-center">
+            {gallery.length > 1 && (
+              <button
+                type="button"
+                onClick={() =>
+                  setActivePhotoIdx((i) => (i - 1 + gallery.length) % gallery.length)
+                }
+                className="absolute left-2 sm:left-4 flex h-11 w-11 items-center justify-center rounded-full bg-slate-900/75 text-white hover:bg-slate-900"
+                aria-label="Previous photo"
+              >
+                <ChevronLeft className="h-5 w-5" />
+              </button>
+            )}
+            <img
+              src={activePhoto}
+              alt={`${residence.name} photo ${activePhotoIdx + 1}`}
+              className="max-h-[80vh] w-auto max-w-full rounded-xl object-contain"
+            />
+            {gallery.length > 1 && (
+              <button
+                type="button"
+                onClick={() => setActivePhotoIdx((i) => (i + 1) % gallery.length)}
+                className="absolute right-2 sm:right-4 flex h-11 w-11 items-center justify-center rounded-full bg-slate-900/75 text-white hover:bg-slate-900"
+                aria-label="Next photo"
+              >
+                <ChevronRight className="h-5 w-5" />
+              </button>
+            )}
+          </div>
+          <p className="mt-3 text-xs text-slate-300 tabular-nums">
+            Photo {activePhotoIdx + 1} of {gallery.length} · {residence.name}
+          </p>
+        </div>
+      )}
     </div>
   );
 }

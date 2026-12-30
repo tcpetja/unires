@@ -54,20 +54,20 @@ export default function ManagerSupportPage() {
 
   return (
     <div className="grid gap-6 lg:grid-cols-12">
-      <section className="lg:col-span-5 card-surface p-6 space-y-4">
-        <h2 className="font-[family-name:var(--font-jakarta)] text-lg font-bold text-stone-900">
+      <section className="lg:col-span-5 card-surface p-5 sm:p-6 space-y-4">
+        <h2 className="font-[family-name:var(--font-jakarta)] text-lg font-bold text-slate-900">
           Organization Verification Status
         </h2>
         {organizations.map((org) => (
-          <div key={org.id} className="rounded-xl border border-stone-200 bg-[#faf9f6] p-4 space-y-2 text-xs">
-            <div className="flex items-center justify-between">
-              <span className="font-bold text-sm text-stone-900">{org.business_name}</span>
+          <div key={org.id} className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-2 text-xs">
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-bold text-sm text-slate-900">{org.business_name}</span>
               <StatusBadge status={org.verification_status} />
             </div>
-            <div>Registration #: {org.registration_number || "Not provided"}</div>
-            <div>Contact: {org.contact_email || "—"}</div>
+            <div className="text-slate-600">Registration #: {org.registration_number || "Not provided"}</div>
+            <div className="text-slate-600">Contact: {org.contact_email || "—"}</div>
             {org.verification_notes && (
-              <div className="rounded-lg bg-white border border-stone-200 p-2 text-stone-700">
+              <div className="rounded-lg bg-white border border-slate-200 p-2.5 text-slate-700">
                 <strong>Admin note:</strong> {org.verification_notes}
               </div>
             )}
@@ -76,8 +76,8 @@ export default function ManagerSupportPage() {
       </section>
 
       <section className="lg:col-span-7 space-y-5">
-        <form onSubmit={handleSubmit} className="card-surface p-6 space-y-4">
-          <h2 className="font-[family-name:var(--font-jakarta)] text-lg font-bold text-stone-900">
+        <form onSubmit={handleSubmit} className="card-surface p-5 sm:p-6 space-y-4">
+          <h2 className="font-[family-name:var(--font-jakarta)] text-lg font-bold text-slate-900">
             Escalate an Issue to Platform Admin
           </h2>
           <div>
@@ -120,20 +120,20 @@ export default function ManagerSupportPage() {
           </button>
         </form>
 
-        <div className="card-surface p-6 space-y-3">
-          <h3 className="font-semibold text-sm text-stone-900">My Escalations</h3>
+        <div className="card-surface p-5 sm:p-6 space-y-3">
+          <h3 className="font-semibold text-sm text-slate-900">My Escalations</h3>
           {tickets.length === 0 ? (
-            <p className="text-xs text-stone-500">No escalations logged.</p>
+            <p className="text-xs text-slate-500">No escalations logged.</p>
           ) : (
             tickets.map((t) => (
-              <div key={t.id} className="rounded-xl border border-stone-200 p-3.5 text-xs space-y-1">
-                <div className="flex items-center justify-between">
-                  <span className="font-semibold text-stone-900">{t.subject}</span>
+              <div key={t.id} className="rounded-xl border border-slate-200 p-3.5 text-xs space-y-1">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-semibold text-slate-900">{t.subject}</span>
                   <StatusBadge status={t.status} />
                 </div>
-                <p className="text-stone-600">{t.description}</p>
+                <p className="text-slate-600">{t.description}</p>
                 {t.resolution_notes && (
-                  <p className="text-emerald-800 bg-emerald-50 rounded-lg p-2 mt-1">
+                  <p className="text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-lg p-2.5 mt-1">
                     <strong>Resolution:</strong> {t.resolution_notes}
                   </p>
                 )}

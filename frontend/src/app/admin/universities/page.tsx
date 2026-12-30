@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { Plus, Trash2 } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { Plus, Search, Trash2 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { useToast } from "@/components/ToastProvider";
 import type { University } from "@/lib/types";
@@ -9,14 +9,13 @@ import type { University } from "@/lib/types";
 export default function AdminUniversitiesPage() {
   const { notify } = useToast();
   const [universities, setUniversities] = useState<University[]>([]);
+  const [searchQ, setSearchQ] = useState("");
 
-  // New university
   const [uName, setUName] = useState("");
   const [uCode, setUCode] = useState("");
   const [uCity, setUCity] = useState("");
   const [uProvince, setUProvince] = useState("Gauteng");
 
-  // New campus
   const [cUniId, setCUniId] = useState("");
   const [cName, setCName] = useState("");
   const [cCode, setCCode] = useState("");
@@ -34,6 +33,18 @@ export default function AdminUniversitiesPage() {
   useEffect(() => {
     loadUniversities().catch(() => {});
   }, []);
+
+  const filteredUniversities = useMemo(() => {
+    const q = searchQ.trim().toLowerCase();
+    if (!q) return universities;
+    return universities.filter(
+      (u) =>
+        u.name.toLowerCase().includes(q) ||
+        u.short_code.toLowerCase().includes(q) ||
+        u.city.toLowerCase().includes(q) ||
+        (u.campuses || []).some((c) => c.name.toLowerCase().includes(q))
+    );
+  }, [universities, searchQ]);
 
   async function handleAddUniversity(e: React.FormEvent) {
     e.preventDefault();
@@ -92,18 +103,31 @@ export default function AdminUniversitiesPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h2 className="font-[family-name:var(--font-jakarta)] text-2xl font-bold text-stone-900">
-          Universities &amp; Campuses Directory
-        </h2>
-        <p className="text-sm text-stone-600 mt-0.5">
-          Manage South African tertiary institutions and campus precincts available across UniRes.
-        </p>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h2 className="font-[family-name:var(--font-jakarta)] text-2xl font-bold text-slate-900">
+            Universities &amp; Campuses Directory
+          </h2>
+          <p className="text-sm text-slate-600 mt-0.5">
+            Manage South African tertiary institutions and campus precincts available across UniRes.
+          </p>
+        </div>
+        <div className="relative sm:w-64">
+          <Search className="h-4 w-4 text-slate-400 pointer-events-none absolute left-3 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            value={searchQ}
+            onChange={(e) => setSearchQ(e.target.value)}
+            placeholder="Search institution or campus..."
+            className="input-field"
+            style={{ paddingLeft: "2.25rem" }}
+          />
+        </div>
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2">
         <form onSubmit={handleAddUniversity} className="card-surface p-5 space-y-3">
-          <h3 className="font-semibold text-sm text-stone-900">Add University</h3>
+          <h3 className="font-semibold text-sm text-slate-900">Add University</h3>
           <div className="grid grid-cols-2 gap-3">
             <div className="col-span-2">
               <label className="label-field">Institution Name</label>
@@ -151,7 +175,7 @@ export default function AdminUniversitiesPage() {
         </form>
 
         <form onSubmit={handleAddCampus} className="card-surface p-5 space-y-3">
-          <h3 className="font-semibold text-sm text-stone-900">Add Campus Location</h3>
+          <h3 className="font-semibold text-sm text-slate-900">Add Campus Location</h3>
           <div className="grid grid-cols-2 gap-3">
             <div className="col-span-2">
               <label className="label-field">University</label>
@@ -214,42 +238,41 @@ export default function AdminUniversitiesPage() {
         </form>
       </div>
 
-      {/* Directory List */}
       <div className="space-y-4">
-        {universities.map((u) => (
+        {filteredUniversities.map((u) => (
           <div key={u.id} className="card-surface p-5 space-y-3">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2">
               <div>
-                <h3 className="font-bold text-stone-900">
+                <h3 className="font-bold text-slate-900">
                   {u.short_code} — {u.name}
                 </h3>
-                <p className="text-xs text-stone-500">
+                <p className="text-xs text-slate-500">
                   {u.city}, {u.province}
                 </p>
               </div>
-              <span className="text-xs text-stone-500 tabular-nums">
+              <span className="text-xs text-slate-500 tabular-nums shrink-0">
                 {u.campuses?.length || 0} campus(es)
               </span>
             </div>
-            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
               {(u.campuses || []).map((c) => (
                 <div
                   key={c.id}
-                  className="flex items-center justify-between rounded-lg border border-stone-200 bg-[#faf9f6] px-3 py-2 text-xs"
+                  className="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-xs"
                 >
-                  <div>
-                    <div className="font-semibold text-stone-800">{c.name}</div>
-                    <div className="text-[11px] text-stone-500">
+                  <div className="min-w-0">
+                    <div className="font-semibold text-slate-800 truncate">{c.name}</div>
+                    <div className="text-[11px] text-slate-500">
                       {c.short_code} · {c.city}
                     </div>
                   </div>
                   <button
                     type="button"
                     onClick={() => handleDeleteCampus(c.id)}
-                    className="text-stone-400 hover:text-red-600"
-                    title="Delete campus"
+                    className="p-1.5 text-slate-400 hover:text-rose-600 rounded-md shrink-0"
+                    aria-label={`Delete ${c.name}`}
                   >
-                    <Trash2 className="h-3.5 w-3.5" />
+                    <Trash2 className="h-4 w-4" />
                   </button>
                 </div>
               ))}

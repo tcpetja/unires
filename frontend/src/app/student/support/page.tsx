@@ -57,18 +57,18 @@ export default function StudentSupportPage() {
 
   return (
     <div className="grid gap-6 lg:grid-cols-12">
-      <section className="lg:col-span-6 card-surface p-6 space-y-4">
-        <div className="flex items-center justify-between">
-          <h2 className="font-[family-name:var(--font-jakarta)] text-lg font-bold text-stone-900 flex items-center gap-2">
-            <Bell className="h-4 w-4 text-[#0f4c3a]" /> Notifications
+      <section className="lg:col-span-6 card-surface p-5 sm:p-6 space-y-4">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="font-[family-name:var(--font-jakarta)] text-lg font-bold text-slate-900 flex items-center gap-2">
+            <Bell className="h-4 w-4 text-emerald-700" /> Notifications
           </h2>
-          <button type="button" onClick={markAllRead} className="btn-secondary text-xs py-1.5">
+          <button type="button" onClick={markAllRead} className="btn-secondary btn-compact text-xs">
             <CheckCheck className="h-3.5 w-3.5" /> Mark all read
           </button>
         </div>
 
         {notifications.length === 0 ? (
-          <p className="text-sm text-stone-500 py-8 text-center">No notifications yet.</p>
+          <p className="text-sm text-slate-500 py-8 text-center">No notifications yet.</p>
         ) : (
           <div className="space-y-2.5">
             {notifications.map((n) => (
@@ -76,13 +76,15 @@ export default function StudentSupportPage() {
                 key={n.id}
                 className={`rounded-xl border p-3.5 text-xs ${
                   n.is_read
-                    ? "border-stone-200 bg-white text-stone-600"
-                    : "border-[#c8e0d6] bg-[#e8f2ee]/50 text-stone-900"
+                    ? "border-slate-200 bg-white text-slate-600"
+                    : "border-emerald-200 bg-emerald-50/50 text-slate-900"
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-semibold">{n.title}</span>
-                  <span className="text-[11px] text-stone-400">{formatDateTime(n.created_at)}</span>
+                  <span className="text-[11px] text-slate-400 tabular-nums shrink-0">
+                    {formatDateTime(n.created_at)}
+                  </span>
                 </div>
                 <p className="mt-1">{n.body}</p>
               </div>
@@ -92,8 +94,8 @@ export default function StudentSupportPage() {
       </section>
 
       <section className="lg:col-span-6 space-y-6">
-        <form onSubmit={handleCreateTicket} className="card-surface p-6 space-y-4">
-          <h2 className="font-[family-name:var(--font-jakarta)] text-lg font-bold text-stone-900">
+        <form onSubmit={handleCreateTicket} className="card-surface p-5 sm:p-6 space-y-4">
+          <h2 className="font-[family-name:var(--font-jakarta)] text-lg font-bold text-slate-900">
             Raise a Dispute or Support Ticket
           </h2>
           <div>
@@ -148,21 +150,21 @@ export default function StudentSupportPage() {
           </button>
         </form>
 
-        <div className="card-surface p-6 space-y-3">
-          <h3 className="font-semibold text-sm text-stone-900">My Support Tickets</h3>
+        <div className="card-surface p-5 sm:p-6 space-y-3">
+          <h3 className="font-semibold text-sm text-slate-900">My Support Tickets</h3>
           {tickets.length === 0 ? (
-            <p className="text-xs text-stone-500">No tickets raised yet.</p>
+            <p className="text-xs text-slate-500">No tickets raised yet.</p>
           ) : (
             <div className="space-y-3">
               {tickets.map((t) => (
-                <div key={t.id} className="rounded-xl border border-stone-200 p-3.5 text-xs space-y-1">
+                <div key={t.id} className="rounded-xl border border-slate-200 p-3.5 text-xs space-y-1">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-semibold text-stone-900">{t.subject}</span>
+                    <span className="font-semibold text-slate-900">{t.subject}</span>
                     <StatusBadge status={t.status} />
                   </div>
-                  <p className="text-stone-600">{t.description}</p>
+                  <p className="text-slate-600">{t.description}</p>
                   {t.resolution_notes && (
-                    <div className="mt-2 rounded-lg bg-emerald-50 border border-emerald-200 p-2 text-emerald-900">
+                    <div className="mt-2 rounded-lg bg-emerald-50 border border-emerald-200 p-2.5 text-emerald-900">
                       <strong>Resolution:</strong> {t.resolution_notes}
                     </div>
                   )}

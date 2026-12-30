@@ -42,6 +42,7 @@ def list_public_residences(
     university_id: str | None = None,
     campus_id: str | None = None,
     nsfas_verified: bool | None = None,
+    funding_mode: str | None = None,
     min_price: float | None = Query(default=None, ge=0),
     max_price: float | None = Query(default=None, ge=0),
     room_type: str | None = None,
@@ -65,7 +66,7 @@ def list_public_residences(
         query = query.eq("campus_id", campus_id)
     if gender_policy:
         query = query.eq("gender_policy", gender_policy)
-    if nsfas_verified is True:
+    if nsfas_verified is True or funding_mode == "nsfas":
         query = query.eq("nsfas_verification_status", "verified")
 
     rows = query.execute().data or []
@@ -105,6 +106,8 @@ def list_public_residences(
         prices = [float(rt["monthly_rate_zar"]) for rt in room_types if rt.get("monthly_rate_zar") is not None]
         min_rt_price = min(prices) if prices else None
         max_rt_price = max(prices) if prices else None
+        top_ups = [float(rt.get("top_up_required_zar") or 0) for rt in room_types]
+        min_top_up = min(top_ups) if top_ups else 0.0
 
         if min_price is not None and (max_rt_price is None or max_rt_price < min_price):
             continue
@@ -115,6 +118,8 @@ def list_public_residences(
         available_beds = sum(int(rt.get("available_beds") or 0) for rt in room_types)
 
         res["min_monthly_rate_zar"] = min_rt_price
+        res["max_monthly_rate_zar"] = max_rt_price
+        res["min_top_up_zar"] = min_top_up
         res["total_beds"] = total_beds
         res["available_beds"] = available_beds
         filtered.append(res)

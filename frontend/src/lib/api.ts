@@ -63,20 +63,57 @@ export async function apiFetch<T = unknown>(
   return (await res.json()) as T;
 }
 
-export async function uploadDirectToSignedUrl(
-  signedUrl: string,
-  file: File
-): Promise<void> {
-  const res = await fetch(signedUrl, {
-    method: "PUT",
-    headers: {
-      "Content-Type": file.type || "application/octet-stream",
-    },
-    body: file,
-  });
-  if (!res.ok) {
-    throw new Error(`Direct upload failed (${res.status})`);
+export function validateUploadFile(
+  file: File,
+  kind: "residence-media" | "student-docs"
+): string | null {
+  const maxBytes = kind === "residence-media" ? 10 * 1024 * 1024 : 15 * 1024 * 1024;
+  const maxLabel = kind === "residence-media" ? "10 MB" : "15 MB";
+  const allowedExts =
+    kind === "residence-media"
+      ? ["jpg", "jpeg", "png", "webp"]
+      : ["pdf", "jpg", "jpeg", "png", "webp"];
+
+  const ext = file.name.includes(".") ? file.name.split(".").pop()?.toLowerCase() || "" : "";
+  if (!allowedExts.includes(ext)) {
+    return `Unsupported file type (.${ext || "unknown"}). Allowed: ${allowedExts.join(", ").toUpperCase()}.`;
   }
+  if (file.size > maxBytes) {
+    return `File exceeds the ${maxLabel} limit (${(file.size / (1024 * 1024)).toFixed(1)} MB).`;
+  }
+  return null;
+}
+
+export function uploadDirectToSignedUrl(
+  signedUrl: string,
+  file: File,
+  onProgress?: (percent: number) => void
+): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("PUT", signedUrl, true);
+    xhr.setRequestHeader("Content-Type", file.type || "application/octet-stream");
+    xhr.timeout = 90_000;
+
+    xhr.upload.onprogress = (event) => {
+      if (event.lengthComputable && onProgress) {
+        onProgress(Math.min(100, Math.round((event.loaded / event.total) * 100)));
+      }
+    };
+
+    xhr.onload = () => {
+      if (xhr.status >= 200 && xhr.status < 300) {
+        onProgress?.(100);
+        resolve();
+      } else {
+        reject(new Error(`Storage upload failed (HTTP ${xhr.status}). Please retry.`));
+      }
+    };
+
+    xhr.onerror = () => reject(new Error("Network error while uploading file. Check connection and retry."));
+    xhr.ontimeout = () => reject(new Error("Upload timed out. Please try a smaller file or retry."));
+    xhr.send(file);
+  });
 }
 
 export { API_BASE };

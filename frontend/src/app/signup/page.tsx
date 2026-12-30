@@ -58,21 +58,21 @@ function SignupForm() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-[#faf9f6] px-4 py-12">
+    <div className="min-h-screen flex items-center justify-center bg-[#f8fafc] px-4 py-12">
       <div className="w-full max-w-md space-y-6">
         <div className="text-center">
           <Link href="/" className="inline-flex items-center gap-2.5">
-            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#0f4c3a] text-white">
+            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-700 text-white">
               <Building2 className="h-5 w-5" />
             </span>
-            <span className="font-[family-name:var(--font-jakarta)] text-xl font-bold text-stone-900">
+            <span className="font-[family-name:var(--font-jakarta)] text-xl font-bold text-slate-900">
               UniRes
             </span>
           </Link>
-          <h1 className="mt-4 font-[family-name:var(--font-jakarta)] text-2xl font-bold text-stone-900">
+          <h1 className="mt-4 font-[family-name:var(--font-jakarta)] text-2xl font-bold text-slate-900">
             Create your UniRes account
           </h1>
-          <p className="mt-1 text-sm text-stone-600">
+          <p className="mt-1 text-sm text-slate-600">
             Apply for verified residences or manage your student properties
           </p>
         </div>
@@ -82,10 +82,10 @@ function SignupForm() {
             <button
               type="button"
               onClick={() => setRole("student")}
-              className={`rounded-xl border px-3 py-2.5 text-sm font-semibold transition-all ${
+              className={`rounded-xl border px-3 py-2.5 min-h-[44px] text-sm font-semibold transition-all ${
                 role === "student"
-                  ? "border-[#0f4c3a] bg-[#e8f2ee] text-[#0f4c3a]"
-                  : "border-stone-200 bg-white text-stone-700 hover:bg-stone-50"
+                  ? "border-emerald-700 bg-emerald-50 text-emerald-900"
+                  : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
               }`}
             >
               Student
@@ -93,10 +93,10 @@ function SignupForm() {
             <button
               type="button"
               onClick={() => setRole("res_manager")}
-              className={`rounded-xl border px-3 py-2.5 text-sm font-semibold transition-all ${
+              className={`rounded-xl border px-3 py-2.5 min-h-[44px] text-sm font-semibold transition-all ${
                 role === "res_manager"
-                  ? "border-[#0f4c3a] bg-[#e8f2ee] text-[#0f4c3a]"
-                  : "border-stone-200 bg-white text-stone-700 hover:bg-stone-50"
+                  ? "border-emerald-700 bg-emerald-50 text-emerald-900"
+                  : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
               }`}
             >
               Residence Manager
@@ -164,14 +164,14 @@ function SignupForm() {
             />
           </div>
 
-          <button type="submit" disabled={loading} className="btn-primary w-full py-2.5">
+          <button type="submit" disabled={loading} className="btn-primary w-full">
             <UserPlus className="h-4 w-4" />
             {loading ? "Creating account..." : "Create Account"}
           </button>
 
-          <p className="text-center text-xs text-stone-600 pt-2">
+          <p className="text-center text-xs text-slate-600 pt-2">
             Already registered?{" "}
-            <Link href="/login" className="font-semibold text-[#0f4c3a] hover:underline">
+            <Link href="/login" className="font-semibold text-emerald-700 hover:underline">
               Sign in
             </Link>
           </p>
@@ -183,7 +183,7 @@ function SignupForm() {
 
 export default function SignupPage() {
   return (
-    <Suspense fallback={<div className="min-h-screen bg-[#faf9f6]" />}>
+    <Suspense fallback={<div className="min-h-screen bg-[#f8fafc]" />}>
       <SignupForm />
     </Suspense>
   );

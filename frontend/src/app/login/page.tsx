@@ -9,6 +9,14 @@ import { apiFetch } from "@/lib/api";
 import { useToast } from "@/components/ToastProvider";
 import type { Profile } from "@/lib/types";
 
+function isAllowedNext(nextPath: string, role: Profile["role"]): boolean {
+  if (!nextPath.startsWith("/") || nextPath.startsWith("//")) return false;
+  if (nextPath.startsWith("/admin")) return role === "platform_admin";
+  if (nextPath.startsWith("/manager")) return role === "res_manager" || role === "platform_admin";
+  if (nextPath.startsWith("/student")) return role === "student";
+  return true;
+}
+
 function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -30,7 +38,7 @@ function LoginForm() {
       const nextParam = searchParams.get("next");
       notify(`Welcome back, ${me.profile.full_name}`, "success");
 
-      if (nextParam && nextParam.startsWith("/")) {
+      if (nextParam && isAllowedNext(nextParam, me.profile.role)) {
         router.push(nextParam);
       } else if (me.profile.role === "platform_admin") {
         router.push("/admin");
@@ -48,21 +56,21 @@ function LoginForm() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-[#faf9f6] px-4 py-12">
+    <div className="min-h-screen flex items-center justify-center bg-[#f8fafc] px-4 py-12">
       <div className="w-full max-w-md space-y-6">
         <div className="text-center">
           <Link href="/" className="inline-flex items-center gap-2.5">
-            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#0f4c3a] text-white">
+            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-700 text-white">
               <Building2 className="h-5 w-5" />
             </span>
-            <span className="font-[family-name:var(--font-jakarta)] text-xl font-bold text-stone-900">
+            <span className="font-[family-name:var(--font-jakarta)] text-xl font-bold text-slate-900">
               UniRes
             </span>
           </Link>
-          <h1 className="mt-4 font-[family-name:var(--font-jakarta)] text-2xl font-bold text-stone-900">
+          <h1 className="mt-4 font-[family-name:var(--font-jakarta)] text-2xl font-bold text-slate-900">
             Sign in to your portal
           </h1>
-          <p className="mt-1 text-sm text-stone-600">
+          <p className="mt-1 text-sm text-slate-600">
             Student, Residence Manager, or Platform Admin access
           </p>
         </div>
@@ -76,6 +84,7 @@ function LoginForm() {
               id="login-email"
               type="email"
               required
+              autoComplete="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="name@university.ac.za"
@@ -91,6 +100,7 @@ function LoginForm() {
               id="login-password"
               type="password"
               required
+              autoComplete="current-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="••••••••"
@@ -98,14 +108,14 @@ function LoginForm() {
             />
           </div>
 
-          <button type="submit" disabled={loading} className="btn-primary w-full py-2.5">
+          <button type="submit" disabled={loading} className="btn-primary w-full">
             <LogIn className="h-4 w-4" />
             {loading ? "Signing in..." : "Sign in"}
           </button>
 
-          <p className="text-center text-xs text-stone-600 pt-2">
+          <p className="text-center text-xs text-slate-600 pt-2">
             New to UniRes?{" "}
-            <Link href="/signup" className="font-semibold text-[#0f4c3a] hover:underline">
+            <Link href="/signup" className="font-semibold text-emerald-700 hover:underline">
               Create an account
             </Link>
           </p>
@@ -117,7 +127,7 @@ function LoginForm() {
 
 export default function LoginPage() {
   return (
-    <Suspense fallback={<div className="min-h-screen bg-[#faf9f6]" />}>
+    <Suspense fallback={<div className="min-h-screen bg-[#f8fafc]" />}>
       <LoginForm />
     </Suspense>
   );

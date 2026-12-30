@@ -1,18 +1,22 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   CheckCircle2,
+  ClipboardCheck,
   Download,
   ExternalLink,
   Eye,
   FileWarning,
-  X,
+  Search,
   XCircle,
 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { useManagerSite } from "@/components/ManagerSiteContext";
 import { StatusBadge } from "@/components/StatusBadge";
+import { EmptyState } from "@/components/ui/EmptyState";
+import { TableSkeleton } from "@/components/ui/Skeleton";
+import { SlideOver } from "@/components/ui/SlideOver";
 import { useToast } from "@/components/ToastProvider";
 import { DOC_TYPE_LABELS, formatDate, labelize } from "@/lib/format";
 import type { Application, Room } from "@/lib/types";
@@ -29,15 +33,15 @@ const STATUS_TABS = [
 ];
 
 export default function ManagerApplicationsPage() {
-  const { selectedResidenceId } = useManagerSite();
+  const { selectedResidenceId, refreshManagerData } = useManagerSite();
   const { notify } = useToast();
 
   const [statusTab, setStatusTab] = useState("all");
   const [fundingFilter, setFundingFilter] = useState("all");
+  const [searchQ, setSearchQ] = useState("");
   const [applications, setApplications] = useState<Application[]>([]);
   const [loading, setLoading] = useState(true);
 
-  // Review drawer state
   const [selectedApp, setSelectedApp] = useState<Application | null>(null);
   const [availableRooms, setAvailableRooms] = useState<Room[]>([]);
   const [allocatedRoomId, setAllocatedRoomId] = useState("");
@@ -72,6 +76,17 @@ export default function ManagerApplicationsPage() {
   useEffect(() => {
     loadApps();
   }, [selectedResidenceId, statusTab, fundingFilter]);
+
+  const filteredApps = useMemo(() => {
+    const q = searchQ.trim().toLowerCase();
+    if (!q) return applications;
+    return applications.filter(
+      (a) =>
+        (a.student?.full_name || "").toLowerCase().includes(q) ||
+        (a.student?.email || "").toLowerCase().includes(q) ||
+        (a.residence?.name || "").toLowerCase().includes(q)
+    );
+  }, [applications, searchQ]);
 
   async function openDrawer(app: Application) {
     setSelectedApp(app);
@@ -151,7 +166,7 @@ export default function ManagerApplicationsPage() {
         }),
       });
       notify(`Application updated to ${labelize(targetStatus)}`, "success");
-      await loadApps();
+      await Promise.all([loadApps(), refreshManagerData()]);
     } catch (err) {
       notify(err instanceof Error ? err.message : "Status update failed", "error");
     } finally {
@@ -178,21 +193,33 @@ export default function ManagerApplicationsPage() {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div>
-          <h2 className="font-[family-name:var(--font-jakarta)] text-2xl font-bold text-stone-900">
+          <h2 className="font-[family-name:var(--font-jakarta)] text-2xl font-bold text-slate-900">
             Application Review &amp; Bed Allocation
           </h2>
-          <p className="text-sm text-stone-600 mt-0.5">
-            Verify funding documents via signed URLs, request missing paperwork, and allocate physical rooms.
+          <p className="text-sm text-slate-600 mt-0.5">
+            Verify student funding documents via signed URLs, request missing files, and allocate beds.
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="relative flex-1 sm:flex-initial sm:w-56">
+            <Search className="h-4 w-4 text-slate-400 pointer-events-none absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={searchQ}
+              onChange={(e) => setSearchQ(e.target.value)}
+              placeholder="Search student..."
+              className="input-field"
+              style={{ paddingLeft: "2.25rem" }}
+            />
+          </div>
           <select
             value={fundingFilter}
             onChange={(e) => setFundingFilter(e.target.value)}
-            className="input-field py-2 text-xs w-36"
+            className="input-field w-36"
+            aria-label="Filter by funding type"
           >
             <option value="all">All Funding</option>
             <option value="nsfas">NSFAS</option>
@@ -200,22 +227,22 @@ export default function ManagerApplicationsPage() {
             <option value="bursary">Bursary</option>
           </select>
           <button type="button" onClick={handleExportCsv} className="btn-secondary whitespace-nowrap">
-            <Download className="h-4 w-4" /> Export Residents CSV
+            <Download className="h-4 w-4" /> Export CSV
           </button>
         </div>
       </div>
 
-      {/* Status Tabs */}
+      {/* Status Filter Pills */}
       <div className="flex gap-1.5 overflow-x-auto pb-1">
         {STATUS_TABS.map((tab) => (
           <button
             key={tab.id}
             type="button"
             onClick={() => setStatusTab(tab.id)}
-            className={`rounded-lg px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors ${
+            className={`rounded-lg px-3.5 py-2 text-xs font-semibold whitespace-nowrap min-h-[38px] transition-colors ${
               statusTab === tab.id
-                ? "bg-[#0f4c3a] text-white"
-                : "bg-white border border-stone-200 text-stone-600 hover:bg-stone-50"
+                ? "bg-emerald-700 text-white"
+                : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-50"
             }`}
           >
             {tab.label}
@@ -223,130 +250,166 @@ export default function ManagerApplicationsPage() {
         ))}
       </div>
 
-      {/* Applications Table */}
-      <div className="card-surface overflow-hidden">
-        {loading ? (
-          <div className="p-8 text-center text-sm text-stone-500">Loading applications...</div>
-        ) : applications.length === 0 ? (
-          <div className="p-12 text-center text-sm text-stone-500">
-            No applications match this status filter.
+      {loading ? (
+        <TableSkeleton rows={5} />
+      ) : filteredApps.length === 0 ? (
+        <EmptyState
+          icon={<ClipboardCheck className="h-6 w-6" />}
+          title="No applications in this queue"
+          description="Incoming student applications for your managed residences will appear here automatically."
+          actionLabel={statusTab !== "all" ? "View All Applications" : undefined}
+          onAction={statusTab !== "all" ? () => setStatusTab("all") : undefined}
+        />
+      ) : (
+        <>
+          {/* Mobile Stacked Cards */}
+          <div className="md:hidden space-y-3">
+            {filteredApps.map((app) => (
+              <div key={app.id} className="card-surface p-4 space-y-3">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="font-semibold text-sm text-slate-900 truncate">
+                      {app.student?.full_name || "Student"}
+                    </div>
+                    <div className="text-xs text-slate-500 truncate">{app.student?.email}</div>
+                  </div>
+                  <StatusBadge status={app.status} />
+                </div>
+
+                <div className="text-xs text-slate-600 space-y-1">
+                  <div>
+                    <strong className="text-slate-800">{app.residence?.name}</strong> ·{" "}
+                    {app.room_type?.name}
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="rounded bg-slate-100 px-2 py-0.5 font-semibold uppercase text-slate-700">
+                      {app.funding_type_snapshot}
+                    </span>
+                    <span className="tabular-nums">{app.documents?.length || 0} doc(s)</span>
+                    <span className="tabular-nums">· {formatDate(app.created_at)}</span>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => openDrawer(app)}
+                  className="btn-secondary w-full"
+                >
+                  <Eye className="h-4 w-4" /> Review Application
+                </button>
+              </div>
+            ))}
           </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="bg-[#faf9f6] border-b border-stone-200 text-xs uppercase tracking-wider text-stone-500">
-                <tr>
-                  <th className="py-3 px-4">Student</th>
-                  <th className="py-3 px-4">Residence &amp; Room Type</th>
-                  <th className="py-3 px-4">Funding</th>
-                  <th className="py-3 px-4">Docs</th>
-                  <th className="py-3 px-4">Status</th>
-                  <th className="py-3 px-4">Submitted</th>
-                  <th className="py-3 px-4 text-right">Action</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-stone-100">
-                {applications.map((app) => (
-                  <tr key={app.id} className="hover:bg-stone-50/70">
-                    <td className="py-3.5 px-4">
-                      <div className="font-semibold text-stone-900">
-                        {app.student?.full_name || "Student"}
-                      </div>
-                      <div className="text-xs text-stone-500">{app.student?.email}</div>
-                    </td>
-                    <td className="py-3.5 px-4">
-                      <div className="font-medium text-stone-900">{app.residence?.name}</div>
-                      <div className="text-xs text-stone-500">{app.room_type?.name}</div>
-                    </td>
-                    <td className="py-3.5 px-4">
-                      <span className="rounded-md bg-stone-100 px-2 py-0.5 text-xs font-semibold uppercase text-stone-700">
-                        {app.funding_type_snapshot}
-                      </span>
-                    </td>
-                    <td className="py-3.5 px-4 text-xs text-stone-600 tabular-nums">
-                      {app.documents?.length || 0} file(s)
-                    </td>
-                    <td className="py-3.5 px-4">
-                      <StatusBadge status={app.status} />
-                    </td>
-                    <td className="py-3.5 px-4 text-xs text-stone-500">
-                      {formatDate(app.created_at)}
-                    </td>
-                    <td className="py-3.5 px-4 text-right">
-                      <button
-                        type="button"
-                        onClick={() => openDrawer(app)}
-                        className="btn-secondary py-1.5 px-3 text-xs"
-                      >
-                        <Eye className="h-3.5 w-3.5" /> Review
-                      </button>
-                    </td>
+
+          {/* Desktop Sticky-Header Table */}
+          <div className="hidden md:block card-surface overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead className="sticky top-0 bg-slate-50 border-b border-slate-200 text-xs uppercase tracking-wider text-slate-500">
+                  <tr>
+                    <th className="py-3 px-4">Student</th>
+                    <th className="py-3 px-4">Residence &amp; Room Type</th>
+                    <th className="py-3 px-4">Funding</th>
+                    <th className="py-3 px-4">Docs</th>
+                    <th className="py-3 px-4">Status</th>
+                    <th className="py-3 px-4">Submitted</th>
+                    <th className="py-3 px-4 text-right">Action</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
-
-      {/* Application Review Slide-Over Drawer */}
-      {selectedApp && (
-        <div className="fixed inset-0 z-50 flex justify-end">
-          <div
-            className="fixed inset-0 bg-stone-900/40"
-            onClick={() => setSelectedApp(null)}
-          />
-          <aside className="relative z-50 w-full max-w-xl bg-white h-full overflow-y-auto shadow-2xl border-l border-stone-200 p-6 space-y-6">
-            <div className="flex items-start justify-between gap-3 border-b border-stone-100 pb-4">
-              <div>
-                <div className="flex items-center gap-2">
-                  <h3 className="font-[family-name:var(--font-jakarta)] text-lg font-bold text-stone-900">
-                    {selectedApp.student?.full_name}
-                  </h3>
-                  <StatusBadge status={selectedApp.status} />
-                </div>
-                <p className="text-xs text-stone-500 mt-0.5">
-                  {selectedApp.residence?.name} · {selectedApp.room_type?.name} ·{" "}
-                  {selectedApp.academic_year}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setSelectedApp(null)}
-                className="p-1.5 text-stone-500 hover:text-stone-900"
-              >
-                <X className="h-5 w-5" />
-              </button>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {filteredApps.map((app) => (
+                    <tr
+                      key={app.id}
+                      onClick={() => openDrawer(app)}
+                      className="hover:bg-slate-50 cursor-pointer transition-colors"
+                    >
+                      <td className="py-3.5 px-4">
+                        <div className="font-semibold text-slate-900">
+                          {app.student?.full_name || "Student"}
+                        </div>
+                        <div className="text-xs text-slate-500">{app.student?.email}</div>
+                      </td>
+                      <td className="py-3.5 px-4">
+                        <div className="font-medium text-slate-900">{app.residence?.name}</div>
+                        <div className="text-xs text-slate-500">{app.room_type?.name}</div>
+                      </td>
+                      <td className="py-3.5 px-4">
+                        <span className="rounded-md bg-slate-100 border border-slate-200 px-2 py-0.5 text-xs font-semibold uppercase text-slate-700">
+                          {app.funding_type_snapshot}
+                        </span>
+                      </td>
+                      <td className="py-3.5 px-4 text-xs text-slate-600 tabular-nums">
+                        {app.documents?.length || 0} file(s)
+                      </td>
+                      <td className="py-3.5 px-4">
+                        <StatusBadge status={app.status} />
+                      </td>
+                      <td className="py-3.5 px-4 text-xs text-slate-500 tabular-nums">
+                        {formatDate(app.created_at)}
+                      </td>
+                      <td className="py-3.5 px-4 text-right">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            openDrawer(app);
+                          }}
+                          className="btn-secondary btn-compact text-xs px-3"
+                        >
+                          <Eye className="h-3.5 w-3.5" /> Review
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
+          </div>
+        </>
+      )}
 
-            {/* Student Funding Profile */}
-            <div className="rounded-xl border border-stone-200 bg-[#faf9f6] p-4 space-y-2 text-xs">
-              <div className="font-semibold text-stone-900 uppercase tracking-wider text-[11px]">
-                Student &amp; Funding Profile
+      {/* Application Review SlideOver Drawer */}
+      <SlideOver
+        open={Boolean(selectedApp)}
+        onClose={() => setSelectedApp(null)}
+        title={selectedApp?.student?.full_name || "Application Review"}
+        subtitle={
+          selectedApp
+            ? `${selectedApp.residence?.name} · ${selectedApp.room_type?.name} · ${selectedApp.academic_year}`
+            : undefined
+        }
+        badge={selectedApp ? <StatusBadge status={selectedApp.status} /> : undefined}
+        size="xl"
+      >
+        {selectedApp && (
+          <>
+            <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-2 text-xs">
+              <div className="font-semibold text-slate-900 uppercase tracking-wider text-[11px]">
+                Student &amp; Funding Summary
               </div>
-              <div className="grid grid-cols-2 gap-2 text-stone-700">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-slate-700">
                 <div>
-                  <span className="text-stone-500">Email:</span> {selectedApp.student?.email}
+                  <span className="text-slate-500">Email:</span> {selectedApp.student?.email}
                 </div>
                 <div>
-                  <span className="text-stone-500">Phone:</span> {selectedApp.student?.phone || "—"}
+                  <span className="text-slate-500">Phone:</span> {selectedApp.student?.phone || "—"}
                 </div>
                 <div>
-                  <span className="text-stone-500">Student #:</span>{" "}
+                  <span className="text-slate-500">Student #:</span>{" "}
                   {selectedApp.student_profile?.student_number || "—"}
                 </div>
                 <div>
-                  <span className="text-stone-500">Funding:</span>{" "}
+                  <span className="text-slate-500">Funding:</span>{" "}
                   <strong className="uppercase">{selectedApp.funding_type_snapshot}</strong>
                 </div>
                 {selectedApp.funding_type_snapshot === "nsfas" && (
                   <>
                     <div>
-                      <span className="text-stone-500">NSFAS Status:</span>{" "}
+                      <span className="text-slate-500">NSFAS Status:</span>{" "}
                       {labelize(selectedApp.student_profile?.nsfas_status)}
                     </div>
                     <div>
-                      <span className="text-stone-500">NSFAS Ref:</span>{" "}
+                      <span className="text-slate-500">NSFAS Ref:</span>{" "}
                       {selectedApp.student_profile?.nsfas_reference_number || "—"}
                     </div>
                   </>
@@ -354,57 +417,57 @@ export default function ManagerApplicationsPage() {
                 {selectedApp.funding_type_snapshot === "private" && (
                   <>
                     <div>
-                      <span className="text-stone-500">Sponsor:</span>{" "}
+                      <span className="text-slate-500">Sponsor:</span>{" "}
                       {selectedApp.student_profile?.sponsor_name || "—"}
                     </div>
                     <div>
-                      <span className="text-stone-500">Sponsor Phone:</span>{" "}
+                      <span className="text-slate-500">Sponsor Phone:</span>{" "}
                       {selectedApp.student_profile?.sponsor_phone || "—"}
                     </div>
                   </>
                 )}
                 {selectedApp.funding_type_snapshot === "bursary" && (
-                  <div className="col-span-2">
-                    <span className="text-stone-500">Bursary Provider:</span>{" "}
+                  <div className="sm:col-span-2">
+                    <span className="text-slate-500">Bursary Provider:</span>{" "}
                     {selectedApp.student_profile?.bursary_provider || "—"}
                   </div>
                 )}
               </div>
             </div>
 
-            {/* Documents with Signed URL Preview & Individual Approve/Reject */}
+            {/* Document Checklist */}
             <div className="space-y-3">
-              <h4 className="text-xs font-semibold uppercase tracking-wider text-stone-500">
-                Submitted Documents ({selectedApp.documents?.length || 0})
+              <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                Document Checklist ({selectedApp.documents?.length || 0})
               </h4>
               {!selectedApp.documents || selectedApp.documents.length === 0 ? (
-                <p className="text-xs text-stone-500">No documents attached yet.</p>
+                <p className="text-xs text-slate-500">No documents attached yet.</p>
               ) : (
                 selectedApp.documents.map((doc) => (
                   <div
                     key={doc.id}
-                    className="rounded-xl border border-stone-200 p-3.5 space-y-2.5 text-xs"
+                    className="rounded-xl border border-slate-200 p-3.5 space-y-2.5 text-xs"
                   >
-                    <div className="flex items-center justify-between gap-2">
-                      <div>
-                        <div className="font-semibold text-stone-900">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="font-semibold text-slate-900">
                           {DOC_TYPE_LABELS[doc.doc_type] || doc.doc_type}
                         </div>
-                        <div className="text-[11px] text-stone-500">{doc.file_name}</div>
+                        <div className="text-[11px] text-slate-500 truncate">{doc.file_name}</div>
                       </div>
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-2 shrink-0">
                         <StatusBadge status={doc.verification_status} />
                         <button
                           type="button"
                           onClick={() => previewDoc(selectedApp.id, doc.id)}
-                          className="btn-secondary py-1 px-2 text-[11px]"
+                          className="btn-secondary btn-compact text-xs px-2.5"
                         >
                           Preview <ExternalLink className="h-3 w-3" />
                         </button>
                       </div>
                     </div>
 
-                    <div className="flex gap-2">
+                    <div className="flex flex-col sm:flex-row gap-2">
                       <input
                         type="text"
                         placeholder="Optional comment for student..."
@@ -412,32 +475,34 @@ export default function ManagerApplicationsPage() {
                         onChange={(e) =>
                           setDocComment((prev) => ({ ...prev, [doc.id]: e.target.value }))
                         }
-                        className="input-field py-1 text-xs flex-1"
+                        className="input-field py-1.5 text-xs flex-1"
                       />
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={() => reviewDoc(selectedApp.id, doc.id, "approved")}
-                        className="btn-secondary py-1 px-2.5 text-xs text-emerald-800 border-emerald-200 hover:bg-emerald-50"
-                      >
-                        Approve
-                      </button>
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={() => reviewDoc(selectedApp.id, doc.id, "rejected")}
-                        className="btn-secondary py-1 px-2.5 text-xs text-red-700 border-red-200 hover:bg-red-50"
-                      >
-                        Reject
-                      </button>
+                      <div className="flex gap-2">
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => reviewDoc(selectedApp.id, doc.id, "approved")}
+                          className="btn-secondary btn-compact flex-1 sm:flex-initial text-xs text-emerald-800 border-emerald-200 hover:bg-emerald-50"
+                        >
+                          Approve
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => reviewDoc(selectedApp.id, doc.id, "rejected")}
+                          className="btn-secondary btn-compact flex-1 sm:flex-initial text-xs text-rose-700 border-rose-200 hover:bg-rose-50"
+                        >
+                          Reject
+                        </button>
+                      </div>
                     </div>
                   </div>
                 ))
               )}
             </div>
 
-            {/* Room Allocation & Decision Controls */}
-            <div className="space-y-4 border-t border-stone-200 pt-5">
+            {/* Workflow Actions */}
+            <div className="space-y-4 border-t border-slate-200 pt-5">
               <div>
                 <label className="label-field">Allocate Specific Room / Bed (on approval)</label>
                 <select
@@ -456,7 +521,7 @@ export default function ManagerApplicationsPage() {
               </div>
 
               <div>
-                <label className="label-field">Manager Note / Missing Documents Request</label>
+                <label className="label-field">Manager Note / Missing Docs Request</label>
                 <textarea
                   rows={2}
                   value={managerNote}
@@ -466,20 +531,20 @@ export default function ManagerApplicationsPage() {
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-2.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <button
                   type="button"
                   disabled={busy}
                   onClick={() => handleTransition("approved")}
                   className="btn-primary"
                 >
-                  <CheckCircle2 className="h-4 w-4" /> Approve &amp; Offer Bed
+                  <CheckCircle2 className="h-4 w-4" /> Approve &amp; Allocate
                 </button>
                 <button
                   type="button"
                   disabled={busy}
                   onClick={() => handleTransition("docs_requested")}
-                  className="btn-secondary text-orange-800 border-orange-200 hover:bg-orange-50"
+                  className="btn-secondary text-amber-900 border-amber-300 hover:bg-amber-50"
                 >
                   <FileWarning className="h-4 w-4" /> Request Docs
                 </button>
@@ -501,30 +566,30 @@ export default function ManagerApplicationsPage() {
                 </button>
               </div>
 
-              <div className="rounded-xl border border-red-200 bg-red-50/60 p-3.5 space-y-2.5">
-                <label className="label-field text-red-900">
+              <div className="rounded-xl border border-rose-200 bg-rose-50/60 p-4 space-y-2.5">
+                <label className="label-field text-rose-900">
                   Reject Application (structured reason required)
                 </label>
                 <input
                   type="text"
                   value={rejectionReason}
                   onChange={(e) => setRejectionReason(e.target.value)}
-                  placeholder="e.g. Residence capacity reached for 2026 / Unverified funding"
+                  placeholder="e.g. Capacity reached for 2026 / Unverified funding"
                   className="input-field"
                 />
                 <button
                   type="button"
                   disabled={busy}
                   onClick={() => handleTransition("rejected")}
-                  className="btn-secondary w-full text-red-700 border-red-300 hover:bg-red-100"
+                  className="btn-secondary w-full text-rose-700 border-rose-300 hover:bg-rose-100"
                 >
                   <XCircle className="h-4 w-4" /> Reject Application
                 </button>
               </div>
             </div>
-          </aside>
-        </div>
-      )}
+          </>
+        )}
+      </SlideOver>
     </div>
   );
 }

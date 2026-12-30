@@ -8,6 +8,7 @@ export interface Profile {
   id_or_passport_number?: string | null;
   role: UserRole;
   account_status: "active" | "pending_verification" | "suspended";
+  created_at?: string;
 }
 
 export interface University {
@@ -119,6 +120,8 @@ export interface Residence {
   organization?: Organization;
   room_types?: RoomType[];
   min_monthly_rate_zar?: number | null;
+  max_monthly_rate_zar?: number | null;
+  min_top_up_zar?: number | null;
   total_beds?: number;
   available_beds?: number;
 }

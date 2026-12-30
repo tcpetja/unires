@@ -8,6 +8,7 @@ from app.schemas import (
     ListingModerationDecision,
     SupportTicketUpdate,
     UniversityCreate,
+    UserStatusUpdate,
     VerificationDecision,
 )
 from app.services.audit import create_notification, log_audit
@@ -441,3 +442,64 @@ def admin_delete_announcement(announcement_id: str, user: CurrentUser = Depends(
     sb.table("announcements").delete().eq("id", announcement_id).execute()
     log_audit(user.id, user.role, "announcement_deleted", "announcement", announcement_id)
     return {"ok": True}
+
+
+# --- Users Directory ---
+@router.get("/users")
+def admin_list_users(
+    role: str | None = None,
+    account_status: str | None = None,
+    q: str | None = None,
+    user: CurrentUser = Depends(require_admin),
+):
+    sb = get_supabase_admin()
+    query = sb.table("profiles").select("*").order("created_at", desc=True).limit(250)
+    if role and role != "all":
+        query = query.eq("role", role)
+    if account_status and account_status != "all":
+        query = query.eq("account_status", account_status)
+    rows = query.execute().data or []
+    if q and q.strip():
+        needle = q.strip().lower()
+        rows = [
+            r
+            for r in rows
+            if needle in str(r.get("full_name", "")).lower()
+            or needle in str(r.get("email", "")).lower()
+            or needle in str(r.get("phone", "")).lower()
+        ]
+    return {"users": rows}
+
+
+@router.patch("/users/{target_user_id}")
+def admin_update_user_status(
+    target_user_id: str,
+    payload: UserStatusUpdate,
+    user: CurrentUser = Depends(require_admin),
+):
+    if target_user_id == user.id and payload.account_status == "suspended":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="You cannot suspend your own administrator account",
+        )
+    sb = get_supabase_admin()
+    updated = (
+        sb.table("profiles")
+        .update({"account_status": payload.account_status})
+        .eq("id", target_user_id)
+        .execute()
+        .data
+        or []
+    )
+    if not updated:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
+    log_audit(
+        actor_id=user.id,
+        actor_role=user.role,
+        action=f"user_status_{payload.account_status}",
+        entity_type="profile",
+        entity_id=target_user_id,
+        details={"notes": payload.notes},
+    )
+    return {"user": updated[0]}
+

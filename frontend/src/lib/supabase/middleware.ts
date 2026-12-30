@@ -7,6 +7,13 @@ function portalForRole(role: string | null | undefined): string {
   return "/student";
 }
 
+function isPathAllowedForRole(pathname: string, role: string): boolean {
+  if (pathname.startsWith("/admin")) return role === "platform_admin";
+  if (pathname.startsWith("/manager")) return role === "res_manager" || role === "platform_admin";
+  if (pathname.startsWith("/student")) return role === "student";
+  return true;
+}
+
 export async function updateSession(request: NextRequest) {
   let supabaseResponse = NextResponse.next({ request });
 
@@ -39,12 +46,13 @@ export async function updateSession(request: NextRequest) {
   const isProtected =
     pathname.startsWith("/student") ||
     pathname.startsWith("/manager") ||
-    pathname.startsWith("/admin");
+    pathname.startsWith("/admin") ||
+    pathname.startsWith("/profile");
 
   if (!user && isProtected) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
-    url.searchParams.set("next", pathname);
+    url.searchParams.set("next", `${pathname}${request.nextUrl.search}`);
     return NextResponse.redirect(url);
   }
 
@@ -58,24 +66,23 @@ export async function updateSession(request: NextRequest) {
     const role = profile?.role || "student";
 
     if (pathname === "/login" || pathname === "/signup") {
+      const nextParam = request.nextUrl.searchParams.get("next");
       const url = request.nextUrl.clone();
-      url.pathname = portalForRole(role);
+      url.search = "";
+      if (nextParam && nextParam.startsWith("/") && !nextParam.startsWith("//") && isPathAllowedForRole(nextParam, role)) {
+        const [targetPath, targetQuery] = nextParam.split("?");
+        url.pathname = targetPath;
+        if (targetQuery) url.search = `?${targetQuery}`;
+      } else {
+        url.pathname = portalForRole(role);
+      }
       return NextResponse.redirect(url);
     }
 
-    if (pathname.startsWith("/admin") && role !== "platform_admin") {
+    if (!isPathAllowedForRole(pathname, role)) {
       const url = request.nextUrl.clone();
       url.pathname = portalForRole(role);
-      return NextResponse.redirect(url);
-    }
-    if (pathname.startsWith("/manager") && role !== "res_manager" && role !== "platform_admin") {
-      const url = request.nextUrl.clone();
-      url.pathname = portalForRole(role);
-      return NextResponse.redirect(url);
-    }
-    if (pathname.startsWith("/student") && role !== "student") {
-      const url = request.nextUrl.clone();
-      url.pathname = portalForRole(role);
+      url.search = "";
       return NextResponse.redirect(url);
     }
   }

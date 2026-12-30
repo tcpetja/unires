@@ -9,6 +9,7 @@ interface ManagerContextValue {
   residences: Residence[];
   selectedResidenceId: string;
   setSelectedResidenceId: (id: string) => void;
+  pendingApplicationsCount: number;
   refreshManagerData: () => Promise<void>;
   loading: boolean;
 }
@@ -18,6 +19,7 @@ const ManagerContext = createContext<ManagerContextValue>({
   residences: [],
   selectedResidenceId: "",
   setSelectedResidenceId: () => {},
+  pendingApplicationsCount: 0,
   refreshManagerData: async () => {},
   loading: true,
 });
@@ -30,16 +32,19 @@ export function ManagerSiteProvider({ children }: { children: React.ReactNode })
   const [organizations, setOrganizations] = useState<Organization[]>([]);
   const [residences, setResidences] = useState<Residence[]>([]);
   const [selectedResidenceId, setSelectedResidenceId] = useState("");
+  const [pendingApplicationsCount, setPendingApplicationsCount] = useState(0);
   const [loading, setLoading] = useState(true);
 
   const refreshManagerData = useCallback(async () => {
     try {
-      const [oRes, rRes] = await Promise.all([
+      const [oRes, rRes, dRes] = await Promise.all([
         apiFetch<{ organizations: Organization[] }>("/api/manager/organizations"),
         apiFetch<{ residences: Residence[] }>("/api/manager/residences"),
+        apiFetch<{ kpis: { pending_applications: number } }>("/api/manager/dashboard"),
       ]);
       setOrganizations(oRes.organizations || []);
       setResidences(rRes.residences || []);
+      setPendingApplicationsCount(dRes.kpis?.pending_applications || 0);
     } catch {
       // handled per page
     } finally {
@@ -58,6 +63,7 @@ export function ManagerSiteProvider({ children }: { children: React.ReactNode })
         residences,
         selectedResidenceId,
         setSelectedResidenceId,
+        pendingApplicationsCount,
         refreshManagerData,
         loading,
       }}
